@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ملخّصي — محاضراتك في نقاط</title>
+<meta name="theme-color" content="#121a2e">
+<meta name="description" content="طبّق محاضراتك (نص، PDF، أو صور) وخليها ملخص وشرح وأسئلة مراجعة بالذكاء الاصطناعي">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --ink:#121a2e;          /* خلفية المكتب الليلي */
+    --ink-2:#1b2540;        /* سطح أغمق قليلاً */
+    --paper:#f3edd9;        /* ورق الدفتر */
+    --paper-line:#d8cfa9;   /* خطوط الدفتر */
+    --paper-shadow:#00000055;
+    --amber:#eea836;        /* هايلايتر */
+    --red-pen:#c0453c;      /* قلم أحمر */
+    --green-ok:#6f9c56;     /* صح أخضر */
+    --gold-ring:#b8a26b;    /* حلقات السلك */
+    --text-soft:#8a93ab;
+    --radius:14px;
+    --font-display:'Aref Ruqaa', serif;
+    --font-body:'Tajawal', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 700px at 85% -10%, #1e2a4a 0%, transparent 60%),
+      var(--ink);
+    color:var(--paper);
+    font-family:var(--font-body);
+    min-height:100vh;
+  }
+  /* ============ شريط علوي ============ */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:22px 32px;
+    border-bottom:1px solid #2a3454;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{
+    font-family:var(--font-display);
+    font-size:30px;font-weight:700;color:var(--amber);
+    position:relative;
+  }
+  .brand-mark svg{position:absolute;bottom:-6px;right:0;width:100%;}
+  .brand-sub{font-size:12px;color:var(--text-soft);letter-spacing:1px;margin-top:2px;}
+
+  /* ============ تخطيط رئيسي ============ */
+  .layout{
+    display:flex;
+    min-height:calc(100vh - 78px);
+  }
+  .sidebar{
+    width:280px;flex:none;
+    border-left:1px solid #2a3454;
+    padding:20px;
+    display:flex;flex-direction:column;gap:14px;
+  }
+  .new-btn{
+    background:var(--amber);color:#2a1a02;border:none;
+    font-family:var(--font-body);font-weight:700;font-size:15px;
+    padding:13px 16px;border-radius:10px;cursor:pointer;
+    display:flex;align-items:center;gap:8px;justify-content:center;
+    transition:transform .15s ease, box-shadow .15s ease;
+    box-shadow:0 4px 0 #b57e1d;
+  }
+  .new-btn:hover{transform:translateY(-1px);}
+  .new-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #b57e1d;}
+
+  .lib-label{font-size:12px;color:var(--text-soft);letter-spacing:1.5px;margin:6px 4px 0;}
+  .lib-list{display:flex;flex-direction:column;gap:8px;overflow-y:auto;max-height:calc(100vh - 260px);padding-left:2px;}
+  .lib-item{
+    background:var(--ink-2);border:1px solid #2a3454;border-radius:10px;
+    padding:11px 12px;cursor:pointer;position:relative;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .lib-item:hover{border-color:var(--amber);}
+  .lib-item.active{border-color:var(--amber);background:#243156;}
+  .lib-item .t{font-size:14px;font-weight:700;color:var(--paper);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lib-item .d{font-size:11px;color:var(--text-soft);margin-top:3px;}
+  .lib-item .del{
+    position:absolute;left:8px;top:8px;background:none;border:none;
+    color:var(--text-soft);cursor:pointer;font-size:14px;opacity:0;
+    transition:opacity .15s ease;
+  }
+  .lib-item:hover .del{opacity:1;}
+  .lib-item .del:hover{color:var(--red-pen);}
+  .empty-lib{font-size:12.5px;color:var(--text-soft);padding:8px 4px;line-height:1.7;}
+
+  /* ============ منطقة المحتوى ============ */
+  .content{flex:1;padding:34px 40px;overflow-y:auto;}
+  .stage{max-width:760px;margin:0 auto;}
+
+  /* بطاقة "ورقة" مع حلقات سلك */
+  .paper-card{
+    background:var(--paper);
+    color:#2a2416;
+    border-radius:var(--radius);
+    padding:38px 34px 30px;
+    position:relative;
+    box-shadow:0 20px 45px var(--paper-shadow);
+    background-image: repeating-linear-gradient(#f3edd9 0 34px, var(--paper-line) 34px 35px);
+    background-position: 0 60px;
+  }
+  .rings{
+    display:flex;justify-content:space-evenly;
+    position:absolute;top:-14px;right:26px;left:26px;
+  }
+  .rings span{
+    width:20px;height:20px;border-radius:50%;
+    border:5px solid var(--gold-ring);
+    background:var(--ink);
+  }
+  .paper-title{
+    font-family:var(--font-display);font-size:26px;font-weight:700;
+    margin:6px 0 18px;color:#1e2a44;
+  }
+  .hint{font-size:13.5px;color:#6b6248;margin-bottom:18px;line-height:1.8;}
+
+  textarea{
+    width:100%;min-height:220px;resize:vertical;
+    background:transparent;border:none;outline:none;
+    font-family:var(--font-body);font-size:15.5px;line-height:35px;
+    color:#2a2416;
+  }
+  textarea::placeholder{color:#948a68;}
+
+  .upload-row{
+    display:flex;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap;
+  }
+  .file-btn{
+    background:#2a2416;color:var(--paper);border:none;border-radius:8px;
+    padding:9px 16px;font-family:var(--font-body);font-size:13.5px;font-weight:700;
+    cursor:pointer;
+  }
+  .file-name{font-size:12.5px;color:#6b6248;}
+
+  .img-gallery{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 14px;}
+  .img-thumb{
+    position:relative;width:78px;height:78px;border-radius:8px;overflow:hidden;
+    border:2px solid #d8cfa9;box-shadow:0 3px 8px #00000030;
+  }
+  .img-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+  .img-thumb .rm{
+    position:absolute;top:2px;left:2px;background:#c0453cdd;color:#fff;border:none;
+    width:18px;height:18px;border-radius:50%;font-size:11px;cursor:pointer;line-height:1;
+  }
+  .divider-word{
+    display:flex;align-items:center;gap:10px;margin:16px 0;color:#948a68;font-size:12.5px;
+  }
+  .divider-word::before,.divider-word::after{content:"";flex:1;height:1px;background:#d8cfa9;}
+
+  .go-btn{
+    margin-top:10px;
+    background:var(--red-pen);color:#fff;border:none;border-radius:10px;
+    padding:14px 26px;font-family:var(--font-body);font-weight:700;font-size:15.5px;
+    cursor:pointer;box-shadow:0 4px 0 #8e332c;
+    transition:transform .15s ease, box-shadow .15s ease;
+    display:inline-flex;align-items:center;gap:8px;
+  }
+  .go-btn:hover{transform:translateY(-1px);}
+  .go-btn:active{transform:translateY(2px);box-shadow:0 1px 0 #8e332c;}
+  .go-btn:disabled{opacity:.55;cursor:not-allowed;transform:none;box-shadow:0 4px 0 #8e332c;}
+
+  .error-box{
+    margin-top:14px;background:#fbe4e2;border:1px solid var(--red-pen);
+    color:#7a231c;padding:10px 14px;border-radius:8px;font-size:13.5px;
+  }
+
+  /* تحميل */
+  .loading-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;padding:60px 10px;color:var(--paper);}
+  .pencil-loader{width:70px;height:70px;}
+  .loading-txt{font-size:14.5px;color:var(--text-soft);}
+
+  /* تبويبات النتيجة */
+  .tabs{display:flex;gap:6px;margin-bottom:20px;border-bottom:2px solid #d8cfa9;}
+  .tab{
+    font-family:var(--font-body);font-weight:700;font-size:14px;
+    background:none;border:none;cursor:pointer;color:#8a7f5c;
+    padding:10px 16px;position:relative;top:2px;
+  }
+  .tab.active{color:#1e2a44;border-bottom:3px solid var(--red-pen);}
+
+  .summary-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:14px;}
+  .summary-list li{
+    position:relative;padding-right:26px;line-height:1.9;font-size:15.5px;
+  }
+  .summary-list li::before{
+    content:"";position:absolute;right:0;top:8px;width:12px;height:12px;
+    background:var(--amber);border-radius:3px;transform:rotate(45deg);
+  }
+
+  .explain-text{font-size:15.5px;line-height:2;white-space:pre-line;}
+
+  .q-item{
+    border:1px dashed #b9ae86;border-radius:10px;padding:14px 16px;margin-bottom:12px;
+    background:#fbf6e6;
+  }
+  .q-item .qtext{font-weight:700;font-size:15px;margin-bottom:8px;display:flex;gap:8px;}
+  .q-num{
+    background:var(--red-pen);color:#fff;border-radius:50%;
+    width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-family:var(--font-body);
+  }
+  .reveal-btn{
+    background:none;border:1px solid var(--green-ok);color:var(--green-ok);
+    border-radius:8px;padding:6px 12px;font-size:12.5px;font-family:var(--font-body);
+    cursor:pointer;font-weight:700;
+  }
+  .answer{
+    margin-top:10px;padding-top:10px;border-top:1px dashed #b9ae86;
+    font-size:14.5px;color:#3a5a2a;line-height:1.8;display:none;
+  }
+  .answer.show{display:block;}
+
+  .top-actions{display:flex;justify-content:flex-end;margin-bottom:10px;}
+  .back-link{
+    background:none;border:none;color:var(--text-soft);font-family:var(--font-body);
+    font-size:13.5px;cursor:pointer;display:flex;align-items:center;gap:6px;
+  }
+  .back-link:hover{color:var(--amber);}
+
+  ::-webkit-scrollbar{width:8px;}
+  ::-webkit-scrollbar-thumb{background:#2a3454;border-radius:8px;}
+
+  @media (max-width:760px){
+    .layout{flex-direction:column;}
+    .sidebar{width:100%;border-left:none;border-bottom:1px solid #2a3454;}
+    .content{padding:22px 16px;}
+    .paper-card{padding:26px 18px 22px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-mark">ملخّصي
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none"><path d="M0,6 Q25,0 50,6 T100,6" stroke="#c0453c" stroke-width="2" fill="none"/></svg>
+    </div>
+  </div>
+  <div class="brand-sub">حوّل محاضراتك لملخص + أسئلة مراجعة بالذكاء الاصطناعي</div>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+    <button class="new-btn" id="newLectureBtn">+ محاضرة جديدة</button>
+    <div class="lib-label">مكتبتك</div>
+    <div class="lib-list" id="libList">
+      <div class="empty-lib">لسه معندكش محاضرات محفوظة. لخّص أول محاضرة وهتلاقيها هنا.</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="stage" id="stage"></div>
+  </div>
+</div>
+
+<script>
+/* ======================= الحالة العامة ======================= */
+let currentLecture = null; // { id, title, date, sourceText, summary, explanation, questions }
+let libIndex = []; // [{id,title,date}]
+let pendingImages = []; // [{media_type, data, name}] للمحاضرة الجاري إعدادها
+
+/* ======================= أدوات التخزين ======================= */
+async function loadIndex(){
+  try{
+    const r = await window.storage.get('lectures-index', false);
+    libIndex = r ? JSON.parse(r.value) : [];
+  }catch(e){ libIndex = []; }
+  renderLibList();
+}
+async function saveIndex(){
+  try{ await window.storage.set('lectures-index', JSON.stringify(libIndex), false); }
+  catch(e){ console.error('فشل حفظ الفهرس', e); }
+}
+async function saveLecture(lec){
+  try{ await window.storage.set('lecture:'+lec.id, JSON.stringify(lec), false); }
+  catch(e){ console.error('فشل حفظ المحاضرة', e); }
+}
+async function getLecture(id){
+  try{
+    const r = await window.storage.get('lecture:'+id, false);
+    return r ? JSON.parse(r.value) : null;
+  }catch(e){ return null; }
+}
+async function deleteLecture(id){
+  try{ await window.storage.delete('lecture:'+id, false); }catch(e){}
+  libIndex = libIndex.filter(l => l.id !== id);
+  await saveIndex();
+  renderLibList();
+  if(currentLecture && currentLecture.id === id){
+    currentLecture = null;
+    renderInputStage();
+  }
+}
+
+/* ======================= واجهة المكتبة الجانبية ======================= */
+function renderLibList(){
+  const el = document.getElementById('libList');
+  if(libIndex.length === 0){
+    el.innerHTML = '<div class="empty-lib">لسه معندكش محاضرات محفوظة. لخّص أول محاضرة وهتلاقيها هنا.</div>';
+    return;
+  }
+  el.innerHTML = '';
+  libIndex.slice().reverse().forEach(item=>{
+    const div = document.createElement('div');
+    div.className = 'lib-item' + (currentLecture && currentLecture.id===item.id ? ' active':'');
+    div.innerHTML = `
+      <button class="del" title="حذف">✕</button>
+      <div class="t">${escapeHtml(item.title)}</div>
+      <div class="d">${item.date}</div>
+    `;
+    div.querySelector('.del').addEventListener('click', (ev)=>{
+      ev.stopPropagation();
+      if(confirm('تحذف المحاضرة دي من مكتبتك؟')) deleteLecture(item.id);
+    });
+    div.addEventListener('click', async ()=>{
+      const lec = await getLecture(item.id);
+      if(lec){ currentLecture = lec; renderResultStage(); renderLibList(); }
+    });
+    el.appendChild(div);
+  });
+}
+
+document.getElementById('newLectureBtn').addEventListener('click', ()=>{
+  currentLecture = null;
+  renderInputStage();
+  renderLibList();
+});
+
+/* ======================= أدوات مساعدة ======================= */
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function todayStr(){
+  const d = new Date();
+  return d.toLocaleDateString('ar-EG', {year:'numeric', month:'long', day:'numeric'});
+}
+function uid(){ return 'lec_' + Date.now() + '_' + Math.random().toString(36).slice(2,8); }
+
+/* ======================= استخراج النص من PDF ======================= */
+if(window['pdfjsLib']){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+async function extractPdfText(file){
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+  let full = '';
+  for(let i=1;i<=pdf.numPages;i++){
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    full += content.items.map(it=>it.str).join(' ') + '\n\n';
+  }
+  return full.trim();
+}
+
+/* ======================= مرحلة الإدخال ======================= */
+function renderInputStage(){
+  pendingImages = [];
+  const stage = document.getElementById('stage');
+  stage.innerHTML = `
+    <div class="paper-card">
+      <div class="rings">${Array(10).fill('<span></span>').join('')}</div>
+      <div class="paper-title">ابعتلي محاضرتك</div>
+      <div class="hint">الصق نص المحاضرة، أو ارفع ملف PDF / نصي، أو صوّر السبورة أو صفحات المذكرة وارفع الصور. هعمل لك ملخص، شرح مبسط، وأسئلة مراجعة عشان تتأكد إنك فاهم صح.</div>
+
+      <div class="upload-row">
+        <button class="file-btn" id="fileBtn">📎 رفع ملف (PDF أو txt)</button>
+        <span class="file-name" id="fileName">مفيش ملف مرفوع</span>
+        <input type="file" id="fileInput" accept=".pdf,.txt" style="display:none">
+      </div>
+      <div class="upload-row">
+        <button class="file-btn" id="imgBtn">🖼️ رفع صور (سبورة / مذكرة / سلايدات)</button>
+        <span class="file-name" id="imgCountLabel">مفيش صور مرفوعة</span>
+        <input type="file" id="imgInput" accept="image/*" multiple style="display:none">
+      </div>
+      <div class="img-gallery" id="imgGallery"></div>
+
+      <div class="divider-word">أو اكتب/الصق نص كمان لو حابب</div>
+      <textarea id="lectureText" placeholder="الصق نص المحاضرة هنا مباشرة (اختياري لو رافع صور)..."></textarea>
+
+      <div>
+        <button class="go-btn" id="goBtn">✏️ لخّص المحاضرة</button>
+      </div>
+      <div id="errorSlot"></div>
+    </div>
+  `;
+
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('fileBtn').addEventListener('click', ()=> fileInput.click());
+  fileInput.addEventListener('change', async ()=>{
+    const file = fileInput.files[0];
+    if(!file) return;
+    document.getElementById('fileName').textContent = 'جاري القراءة: ' + file.name;
+    try{
+      let text = '';
+      if(file.name.toLowerCase().endsWith('.pdf')){
+        text = await extractPdfText(file);
+      } else {
+        text = await file.text();
+      }
+      const ta = document.getElementById('lectureText');
+      ta.value = (ta.value ? ta.value + '\n\n' : '') + text;
+      document.getElementById('fileName').textContent = '✓ ' + file.name;
+    }catch(e){
+      document.getElementById('fileName').textContent = 'حصل خطأ في قراءة الملف';
+      console.error(e);
+    }
+  });
+
+  const imgInput = document.getElementById('imgInput');
+  document.getElementById('imgBtn').addEventListener('click', ()=> imgInput.click());
+  imgInput.addEventListener('change', async ()=>{
+    const files = Array.from(imgInput.files || []);
+    for(const file of files){
+      try{
+        const {media_type, data} = await fileToBase64Image(file);
+        pendingImages.push({media_type, data, name:file.name});
+      }catch(e){ console.error('فشل قراءة الصورة', file.name, e); }
+    }
+    imgInput.value = '';
+    renderImgGallery();
+  });
+
+  document.getElementById('goBtn').addEventListener('click', onSummarizeClick);
+  renderImgGallery();
+}
+
+function renderImgGallery(){
+  const gallery = document.getElementById('imgGallery');
+  const label = document.getElementById('imgCountLabel');
+  if(!gallery) return;
+  label.textContent = pendingImages.length ? `✓ ${pendingImages.length} صورة مرفوعة` : 'مفيش صور مرفوعة';
+  gallery.innerHTML = pendingImages.map((img,i)=>`
+    <div class="img-thumb">
+      <img src="data:${img.media_type};base64,${img.data}">
+      <button class="rm" data-i="${i}" title="حذف">✕</button>
+    </div>
+  `).join('');
+  gallery.querySelectorAll('.rm').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      pendingImages.splice(Number(btn.dataset.i), 1);
+      renderImgGallery();
+    });
+  });
+}
+
+function fileToBase64Image(file){
+  return new Promise((resolve, reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      const result = reader.result; // data:image/png;base64,AAAA...
+      const match = result.match(/^data:(.+?);base64,(.+)$/);
+      if(!match){ reject(new Error('صيغة صورة غير متوقعة')); return; }
+      resolve({media_type: match[1], data: match[2]});
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function onSummarizeClick(){
+  const text = document.getElementById('lectureText').value.trim();
+  const images = pendingImages.slice();
+  const errorSlot = document.getElementById('errorSlot');
+  errorSlot.innerHTML = '';
+  if(text.length < 40 && images.length === 0){
+    errorSlot.innerHTML = '<div class="error-box">محتاج نص محاضرة (٤٠ حرف على الأقل) أو صورة واحدة على الأقل.</div>';
+    return;
+  }
+  const goBtn = document.getElementById('goBtn');
+  goBtn.disabled = true;
+  renderLoadingStage();
+  try{
+    const result = await callAI(text, images);
+    const lec = {
+      id: uid(),
+      title: result.title || 'محاضرة بدون عنوان',
+      date: todayStr(),
+      sourceText: text,
+      imageCount: images.length,
+      summary: result.summary || [],
+      explanation: result.explanation || '',
+      questions: result.questions || []
+    };
+    currentLecture = lec;
+    libIndex.push({id:lec.id, title:lec.title, date:lec.date});
+    await saveIndex();
+    await saveLecture(lec);
+    renderResultStage();
+    renderLibList();
+  }catch(e){
+    console.error(e);
+    renderInputStage();
+    document.getElementById('lectureText').value = text;
+    pendingImages = images;
+    renderImgGallery();
+    document.getElementById('errorSlot').innerHTML =
+      '<div class="error-box">معلش، حصل خطأ أثناء التلخيص. جرب تاني بعد شوية. (' + escapeHtml(String(e.message||e)) + ')</div>';
+  }
+}
+
+function renderLoadingStage(){
+  const stage = document.getElementById('stage');
+  stage.innerHTML = `
+    <div class="loading-wrap">
+      <svg class="pencil-loader" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="40" stroke="#2a3454" stroke-width="8" fill="none"/>
+        <circle cx="50" cy="50" r="40" stroke="#eea836" stroke-width="8" fill="none"
+          stroke-dasharray="60 200" stroke-linecap="round">
+          <animateTransform attributeName="transform" type="rotate" from="0 50 50" to="360 50 50" dur="1s" repeatCount="indefinite"/>
+        </circle>
+      </svg>
+      <div class="loading-txt" id="loadingTxt">بقرأ المحاضرة وبلخّصها...</div>
+    </div>
+  `;
+  const msgs = ['بقرأ المحاضرة وبلخّصها...', 'بفصل الأفكار الرئيسية...', 'بجهّز أسئلة المراجعة...'];
+  let i=0;
+  const t = setInterval(()=>{
+    i = (i+1)%msgs.length;
+    const el = document.getElementById('loadingTxt');
+    if(el) el.textContent = msgs[i]; else clearInterval(t);
+  }, 1800);
+}
+
+/* ======================= استدعاء الذكاء الاصطناعي ======================= */
+async function callAI(lectureText, images){
+  images = images || [];
+  const system = `أنت مساعد تعليمي محترف بتساعد طلاب عرب يفهموا محاضراتهم بسرعة وبعمق.
+هيتم إعطاؤك محتوى محاضرة في شكل نص و/أو صور (زي صور سبورة، سلايدات، أو صفحات مذكرة مصورة). لو فيه صور، اقرأ كل اللي مكتوب فيها (بما فيه الكتابة اليدوية لو واضحة) وادمجها مع أي نص متاح كمصدر واحد للمحاضرة. مطلوب منك:
+1. عنوان قصير يلخص موضوع المحاضرة.
+2. ملخص في شكل نقاط (6 إلى 10 نقاط)، كل نقطة تعبر عن فكرة رئيسية بجملة واضحة ومباشرة.
+3. شرح مبسط (فقرة أو فقرتين) للمفاهيم اللي ممكن تكون صعبة على الطالب، بأسلوب سهل زي ما بيشرح مدرس خصوصي.
+4. 5 أسئلة مراجعة (Active Recall) مع إجابة مختصرة وواضحة لكل سؤال، عشان الطالب يتأكد إنه فاهم صح.
+اكتب الملخص والشرح والأسئلة بنفس لغة المحاضرة الأساسية (لو المحاضرة عربي اكتب عربي، لو إنجليزي اكتب إنجليزي).
+لو الصور مش واضحة أو فيها جزء متقطع، اعمل أفضل قراءة ممكنة من غير ما تخترع معلومات مش موجودة.
+رد فقط بصيغة JSON صحيحة 100% بدون أي نص إضافي قبلها أو بعدها وبدون Markdown code fences، بالشكل التالي بالضبط:
+{"title":"...","summary":["...","..."],"explanation":"...","questions":[{"q":"...","a":"..."}]}`;
+
+  const contentBlocks = [];
+  images.forEach(img=>{
+    contentBlocks.push({
+      type: "image",
+      source: { type: "base64", media_type: img.media_type, data: img.data }
+    });
+  });
+  let promptText = 'محتوى المحاضرة أعلاه عبارة عن صور مرفقة.';
+  if(lectureText && lectureText.trim().length > 0){
+    promptText = images.length
+      ? `مع الصور دي، فيه كمان نص إضافي من المحاضرة:\n"""\n${lectureText.slice(0,15000)}\n"""`
+      : `نص المحاضرة:\n"""\n${lectureText.slice(0,15000)}\n"""`;
+  }
+  contentBlocks.push({ type:"text", text: promptText });
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 3000,
+      system: system,
+      messages: [{role:"user", content: contentBlocks}]
+    })
+  });
+
+  if(!response.ok){
+    throw new Error('فشل الاتصال بالخدمة (' + response.status + ')');
+  }
+  const data = await response.json();
+  const textBlocks = (data.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');
+  let clean = textBlocks.trim().replace(/^```json/i,'').replace(/^```/,'').replace(/```$/,'').trim();
+  let parsed;
+  try{
+    parsed = JSON.parse(clean);
+  }catch(e){
+    const match = clean.match(/\{[\s\S]*\}/);
+    if(match){ parsed = JSON.parse(match[0]); }
+    else{ throw new Error('الرد مش بصيغة متوقعة'); }
+  }
+  return parsed;
+}
+
+/* ======================= مرحلة عرض النتيجة ======================= */
+let activeTab = 'summary';
+function renderResultStage(){
+  activeTab = 'summary';
+  drawResult();
+}
+function drawResult(){
+  const lec = currentLecture;
+  const stage = document.getElementById('stage');
+  stage.innerHTML = `
+    <div class="top-actions">
+      <button class="back-link" id="backBtn">→ محاضرة جديدة</button>
+    </div>
+    <div class="paper-card">
+      <div class="rings">${Array(10).fill('<span></span>').join('')}</div>
+      <div class="paper-title">${escapeHtml(lec.title)}</div>
+      ${lec.imageCount ? `<div class="hint" style="margin-bottom:16px;">📷 اتعمل التلخيص ده بالاعتماد على ${lec.imageCount} صورة${lec.sourceText ? ' + نص إضافي' : ''}.</div>` : ''}
+      <div class="tabs">
+        <button class="tab ${activeTab==='summary'?'active':''}" data-tab="summary">📝 الملخص</button>
+        <button class="tab ${activeTab==='explain'?'active':''}" data-tab="explain">💡 الشرح</button>
+        <button class="tab ${activeTab==='questions'?'active':''}" data-tab="questions">🎯 أسئلة المراجعة</button>
+      </div>
+      <div id="tabBody"></div>
+    </div>
+  `;
+  document.getElementById('backBtn').addEventListener('click', ()=>{
+    currentLecture = null;
+    renderInputStage();
+    renderLibList();
+  });
+  stage.querySelectorAll('.tab').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      activeTab = btn.dataset.tab;
+      drawResult();
+    });
+  });
+  drawTabBody();
+}
+function drawTabBody(){
+  const lec = currentLecture;
+  const body = document.getElementById('tabBody');
+  if(activeTab === 'summary'){
+    body.innerHTML = `<ul class="summary-list">${
+      (lec.summary||[]).map(p=>`<li>${escapeHtml(p)}</li>`).join('')
+    }</ul>`;
+  } else if(activeTab === 'explain'){
+    body.innerHTML = `<div class="explain-text">${escapeHtml(lec.explanation||'')}</div>`;
+  } else {
+    body.innerHTML = (lec.questions||[]).map((q,i)=>`
+      <div class="q-item">
+        <div class="qtext"><span class="q-num">${i+1}</span><span>${escapeHtml(q.q)}</span></div>
+        <button class="reveal-btn" data-i="${i}">اظهر الإجابة</button>
+        <div class="answer" id="ans-${i}">${escapeHtml(q.a)}</div>
+      </div>
+    `).join('');
+    body.querySelectorAll('.reveal-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const i = btn.dataset.i;
+        const ansEl = document.getElementById('ans-'+i);
+        const showing = ansEl.classList.toggle('show');
+        btn.textContent = showing ? 'اخفي الإجابة' : 'اظهر الإجابة';
+      });
+    });
+  }
+}
+
+/* ======================= بداية التشغيل ======================= */
+renderInputStage();
+loadIndex();
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').catch(e=>console.log('SW: تشغيل عادي بدون كاش', e));
+  });
+}
+</script>
+</body>
+</html>
